@@ -117,23 +117,6 @@ impl SegmentWriter {
     }
 }
 
-/// 顺序追加写（服务器不支持 Range 时的降级路径）。
-pub async fn append_part(path: &Path, bytes: &[u8]) -> Result<u64, DownloaderError> {
-    let mut file = tokio::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .await
-        .map_err(|e| errors::io(format!("打开 .part 失败：{e}")))?;
-    file.write_all(bytes)
-        .await
-        .map_err(|e| errors::io(format!("写入 .part 失败：{e}")))?;
-    file.flush()
-        .await
-        .map_err(|e| errors::io(format!("刷新 .part 失败：{e}")))?;
-    Ok(bytes.len() as u64)
-}
-
 pub async fn save_meta(data_directory: &str, meta: &DownloadMeta) -> Result<(), DownloaderError> {
     ensure_dir(data_directory).await?;
     let path = meta_path(data_directory, &meta.task_id);
@@ -259,15 +242,6 @@ mod tests {
         assert_eq!(&body[4..8], &[0, 0, 0, 0]);
         assert_eq!(&body[8..12], b"BBBB");
         assert_eq!(body.len(), 16);
-    }
-
-    #[tokio::test]
-    async fn append_part_grows_sequentially() {
-        let dir = temp_dir();
-        let part = dir.path().join("a.part");
-        assert_eq!(append_part(&part, b"abc").await.unwrap(), 3);
-        assert_eq!(append_part(&part, b"de").await.unwrap(), 2);
-        assert_eq!(tokio::fs::read(&part).await.unwrap(), b"abcde");
     }
 
     #[tokio::test]
