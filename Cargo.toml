@@ -1,0 +1,19 @@
+[package]
+name = "meetstar-launcher-downloader"
+version = "0.1.0"
+edition = "2021"
+description = "MeetStar 异步分段下载器内核：任务并发、HTTP Range 分段、断点续传、进度事件"
+
+# 本 crate 是下载器子模块的唯一实现，也是主仓 downloader-bridge 壳的编译来源：
+# 主仓经 #[path] 直接把本仓 src/*.rs 编进宿主，本 Cargo.toml 保证子模块可独立
+# cargo test。依赖变更必须与主仓 src-tauri/downloader-bridge/Cargo.toml 保持一致。
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["stream", "native-tls"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "fs", "io-util", "net"] }
+sha2 = "0.10"
+
+[dev-dependencies]
+tempfile = "3"
