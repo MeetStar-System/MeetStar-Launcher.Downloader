@@ -20,7 +20,7 @@ MeetStar Launcher 的异步分段下载器内核，以 Git 子模块形式嵌入
 | `src/engine.rs` | 任务表、并发闸门、探测、分段调度、续传、进度循环 |
 | `src/plan.rs` | 分段切分、退避序列、进度聚合、参数与 URL/路径校验（纯函数） |
 | `src/events.rs` | 事件名常量、状态枚举与载荷形状、`EventSink` trait |
-| `src/store.rs` | `.part` / `.meta.json` 读写、原子改名、SHA-256 |
+| `src/store.rs` | `SegmentWriter` 顺序写句柄、`.part` / `.meta.json` 读写、原子改名、SHA-256 |
 | `src/errors.rs` | 稳定错误码前缀与 `CODE: message` 渲染 |
 
 ## 落盘布局
