@@ -1,40 +1,24 @@
-# MeetStar-Launcher.Downloader
+# MeetStar Launcher 下载器
 
-MeetStar Launcher 的异步分段下载器内核，以 Git 子模块形式嵌入主仓。
+这个 Rust 库负责 MeetStar Launcher 的 HTTP 文件下载。它可以同时下载多个文件，也能用 HTTP Range 把单个文件分段下载。服务器不支持 Range 或无法取得文件大小时，下载器改用单连接顺序写入。
 
-## 职责与边界
+## 暂停与恢复
 
-- 任务级并发、单任务 HTTP Range 分段并行、连接级并发闸门、断点续传、
-  进度节流事件、暂停/取消/恢复、可选 SHA-256 校验、落盘时原子改名。
-- 服务器不支持 Range 时退化为单连接顺序写。
-- 本仓是内核的唯一实现，不依赖 Tauri；事件经 `events::EventSink` trait 注入。
-  主仓 `src-tauri/downloader-bridge/` 经 `#[path]` 把 `src/*.rs` 编译进装配壳。
-- 下载对象按通用二进制文件处理，不绑定游戏或账户业务；数据目录由宿主传入。
+下载过程中的内容和进度分别保存在宿主数据目录的 `downloads/<task_id>.part` 和 `downloads/<task_id>.meta.json`。暂停和取消会保留这两个文件，移除任务会删除它们。继续分段下载时，下载器从已保存的位置续写。服务器当前不支持分段时，从头下载。
 
-## 目录
+如果任务提供了 SHA-256 摘要，下载器会在交付文件前检查摘要。下载器先尝试把临时文件重命名到目标路径。重命名失败时（例如目标位于另一磁盘），改用复制。
 
-| 路径 | 内容 |
-|---|---|
-| `Cargo.toml` | crate 定义；依赖版本须与主仓 `src-tauri/downloader-bridge/Cargo.toml` 一致 |
-| `src/api.rs` | 方法名 → 处理器分发表（`METHODS`）与 `invoke` 入口 |
-| `src/engine.rs` | 任务表、并发闸门、探测、分段调度、续传、进度循环 |
-| `src/plan.rs` | 分段切分、退避序列、进度聚合、参数与 URL/路径校验（纯函数） |
-| `src/events.rs` | 事件名常量、状态枚举与载荷形状、`EventSink` trait |
-| `src/store.rs` | `SegmentWriter` 顺序写句柄、`.part` / `.meta.json` 读写、原子改名、SHA-256 |
-| `src/errors.rs` | 稳定错误码前缀与 `CODE: message` 渲染 |
+## 本地验证
 
-## 落盘布局
+在下载器仓库根目录运行以下命令。
 
-`<data_directory>/downloads/<task_id>.part`（部分文件）与 `<task_id>.meta.json`（断点元数据）。
-完成时将 `.part` 同盘改名到目标路径；暂停或取消保留两者供 `resume` 续写。
-
-## 构建与验证
-
-```bash
-cargo test
+```sh
 cargo fmt --check
+cargo test
 ```
 
-错误码、command 名、事件名与配置字段的对外契约登记在主仓 `docs/development.md`「契约」。
-新增方法时同步 `src/api.rs` 的 `METHODS` 与分发表、主仓 `commands/downloader.rs` 的
-`DOWNLOAD_METHODS`、前端 `src/api/downloader.ts`。
+## 在启动器中使用
+
+[主仓](https://github.com/MeetStar-System/MeetStar-Launcher)通过 Git 子模块引用本仓。`src-tauri/downloader-bridge/` 将下载器源码编译进宿主，并通过 `EventSink` 把进度和状态事件传给 Tauri。修改依赖时，同步检查两个仓库的 `Cargo.toml`。
+
+下载方法的分发入口在 [`src/api.rs`](src/api.rs)。新增方法时，同步更新本仓的 `METHODS` 和分发表、主仓 `src-tauri/src/commands/downloader.rs` 的 `DOWNLOAD_METHODS` 以及前端的 `src/api/downloader.ts`。启动器命令、事件和错误码见[主仓开发文档](https://github.com/MeetStar-System/MeetStar-Launcher/blob/main/docs/development.md#契约)。
